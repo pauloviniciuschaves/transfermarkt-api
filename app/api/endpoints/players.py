@@ -81,3 +81,33 @@ async def get_player_achievements(player_id: str, tfmkt: Tfmkt) -> Achievements:
 async def get_player_national_career(player_id: str, tfmkt: Tfmkt) -> schemas.PlayerNationalCareer:
     """Get the national teams a player has played for."""
     return await tfmkt.player_national_career(player_id)
+
+
+# --- Galeria de fotos do jogador ---
+from transfermarkt_api.schemas.base import AuditMixin, TransfermarktBaseModel  # noqa: E402
+
+
+class PlayerGalleryImage(TransfermarktBaseModel):
+    url: str
+    title: Optional[str] = None
+    source: Optional[str] = None
+    uploaded_at: Optional[str] = None
+
+
+class PlayerGallery(TransfermarktBaseModel, AuditMixin):
+    id: str
+    total: int
+    images: list[PlayerGalleryImage]
+
+
+async def fetch_gallery(client, player_id: str) -> dict:
+    """Read the gallery; players without photos have an empty list."""
+    data = await client.get(f"/player/{player_id}/gallery")
+    images = [image for image in data.get("images") or [] if image.get("url")]
+    return {"id": player_id, "total": len(images), "images": images}
+
+
+@router.get("/{player_id}/gallery", response_model=PlayerGallery)
+async def get_player_gallery(player_id: str, tfmkt: Tfmkt) -> PlayerGallery:
+    """Get the photos in a player's gallery."""
+    return await tfmkt._call(PlayerGallery, fetch_gallery, player_id)
